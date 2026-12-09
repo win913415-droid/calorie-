@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="记录每日饮食、热量摄入和营养素，估算每日能量需求。" />
+  <title>食物热量与每日能量估算器</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg:#f4f7fb; --card:#fff; --text:#1e293b; --muted:#64748b;
+      --primary:#2563eb; --primary-hover:#1d4ed8; --success:#16a34a;
+      --danger:#dc2626; --border:#e2e8f0; --chip-bg:#eff6ff;
+      --radius:14px; --shadow:0 6px 24px rgba(15,23,42,.06);
+    }
+    * { box-sizing:border-box; }
+    html { width:100%; overflow-x:hidden; -webkit-text-size-adjust:100%; }
+    body {
+      margin:0; min-width:320px; width:100%; padding:16px 12px 40px;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC",
+        "Hiragino Sans GB","Microsoft YaHei",sans-serif;
+      background:var(--bg); color:var(--text); line-height:1.5; overflow-x:hidden;
+    }
+    .container { width:100%; max-width:1080px; margin:0 auto; }
+    header {
+      display:flex; flex-wrap:wrap; justify-content:space-between;
+      align-items:center; gap:12px; margin-bottom:18px;
+    }
+    header h1 { margin:0; font-size:1.4rem; font-weight:750; }
+    header p { margin:4px 0 0; color:var(--muted); font-size:.88rem; }
+    .top-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    button {
+      cursor:pointer; border:1px solid var(--border); background:var(--card);
+      color:var(--text); padding:9px 13px; border-radius:10px;
+      font-size:.88rem; font-weight:650; min-height:42px;
+      touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+    }
+    button:hover { background:#f8fafc; }
+    button:active { transform:scale(.98); }
+    button.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+    button.primary:hover { background:var(--primary-hover); }
+    button.danger-outline { color:var(--danger); border-color:#fecaca; background:#fff5f5; }
+    .grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:16px; }
+    .card {
+      min-width:0; background:var(--card); border:1px solid var(--border);
+      border-radius:var(--radius); padding:18px; box-shadow:var(--shadow); margin-bottom:16px;
+    }
+    .card-title {
+      margin:0 0 14px; font-size:1.03rem; font-weight:700;
+      display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .field { display:flex; flex-direction:column; gap:5px; min-width:0; }
+    .field label { font-size:.82rem; color:var(--muted); font-weight:600; }
+    input,select {
+      width:100%; min-width:0; min-height:43px; padding:9px 11px;
+      border:1px solid var(--border); border-radius:9px; font-size:16px;
+      background:#fff; color:var(--text);
+    }
+    input:focus,select:focus { outline:2px solid rgba(37,99,235,.2); border-color:var(--primary); }
+    .stats-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+    .stat-box { min-width:0; background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .stat-label { font-size:.78rem; color:var(--muted); }
+    .stat-value { font-size:1.35rem; font-weight:700; margin-top:2px; overflow-wrap:anywhere; }
+    .stat-value.ok { color:var(--success); } .stat-value.over { color:var(--danger); }
+    .progress-wrap { margin-top:8px; }
+    .progress-bar { width:100%; height:12px; background:#e2e8f0; border-radius:999px; overflow:hidden; }
+    .progress-fill { height:100%; width:0%; background:var(--primary); transition:width .25s ease,background-color .25s ease; }
+    .progress-fill.over { background:var(--danger); }
+    .macros-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-top:14px; text-align:center; }
+    .macro-pill { min-width:0; background:var(--chip-bg); border-radius:10px; padding:10px 6px; }
+    .macro-pill strong { display:block; font-size:1.02rem; overflow-wrap:anywhere; }
+    .macro-pill span { font-size:.76rem; color:var(--muted); }
+    .add-food-form { display:grid; grid-template-columns:2fr 1fr 1fr 1fr 1fr auto; gap:10px; align-items:end; margin-bottom:16px; }
+    .table-wrap { width:100%; overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th,td { padding:10px 8px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
+    th { color:var(--muted); font-size:.8rem; font-weight:700; background:#f8fafc; }
+    .grams-input { width:84px; padding:6px 8px; font-size:16px; min-height:38px; }
+    .badge { display:inline-block; font-size:.72rem; padding:2px 7px; border-radius:999px; background:#f1f5f9; color:var(--muted); margin-left:6px; }
+    .btn-sm { padding:6px 9px; min-height:34px; font-size:.78rem; border-radius:8px; }
+    .note { margin-top:12px; font-size:.8rem; color:var(--muted); line-height:1.6; }
+    .install-hint { color:var(--muted); font-size:.78rem; margin:8px 0 0; }
+    [hidden] { display:none !important; }
+
+    /* 手机端：将食物表格转换为卡片 */
+    @media (max-width:780px) {
+      body { padding:14px 10px 32px; }
+      header { align-items:flex-start; flex-direction:column; }
+      header h1 { font-size:1.25rem; }
+      header p { font-size:.82rem; }
+      .top-actions { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .top-actions button { width:100%; padding:8px 5px; font-size:.8rem; }
+      .grid-2 { grid-template-columns:minmax(0,1fr); gap:0; }
+      .card { padding:14px; border-radius:13px; }
+      .card-title { font-size:1rem; }
+      .form-grid { gap:10px; }
+      .stats-grid { gap:9px; }
+      .stat-box { padding:10px; }
+      .stat-label { font-size:.72rem; }
+      .stat-value { font-size:1.16rem; }
+      .macro-pill { padding:9px 3px; }
+      .macro-pill strong { font-size:.91rem; }
+      .macro-pill span { font-size:.68rem; }
+      .add-food-form { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+      .add-food-form .field:first-child, .add-food-form button.primary { grid-column:span 2; }
+      .add-food-form button.primary { width:100%; }
+      .table-wrap { overflow:visible; }
+      table { display:block; }
+      thead { display:none; }
+      tbody { display:grid; gap:11px; }
+      tbody tr {
+        display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px;
+        padding:11px; border:1px solid var(--border); border-radius:12px; background:#fff;
+      }
+      tbody td {
+        display:flex; flex-direction:column; justify-content:center; gap:4px;
+        min-width:0; padding:4px 2px; border:0; white-space:normal;
+      }
+      tbody td:first-child { grid-column:span 2; padding-bottom:9px; border-bottom:1px solid var(--border); font-size:.98rem; }
+      tbody td::before { content:attr(data-label); color:var(--muted); font-size:.72rem; font-weight:650; }
+      tbody td:first-child::before { display:none; }
+      tbody td:last-child { grid-column:span 2; border-top:1px solid var(--border); padding-top:9px; }
+      .grams-input { width:100%; max-width:140px; }
+      .btn-sm { margin:2px 3px 2px 0; }
+    }
+    @media (max-width:360px) {
+      body { padding-left:8px; padding-right:8px; }
+      .card { padding:11px; }
+      .stat-value { font-size:1.03rem; }
+      .macro-pill strong { font-size:.82rem; }
+    }
+    @media (min-width:781px) {
+      .grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>食物热量与每日能量估算器</h1>
+        <p>支持 TDEE 测算、热量额度追踪、自定义食物与本地自动保存</p>
+      </div>
+      <div class="top-actions">
+        <button id="installBtn" class="primary" type="button" hidden>安装到手机</button>
+        <button id="resetMealsBtn" type="button">清零今日克数</button>
+        <button id="restoreDefaultBtn" class="danger-outline" type="button">恢复默认数据</button>
+      </div>
+    </header>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2 class="card-title">个人基础信息与活动系数</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="gender">性别</label>
+            <select id="gender"><option value="male">男</option><option value="female">女</option></select>
+          </div>
+          <div class="field">
+            <label for="age">年龄（岁）</label>
+            <input id="age" type="number" min="10" max="110" step="1" />
+          </div>
+          <div class="field">
+            <label for="height">身高（cm）</label>
+            <input id="height" type="number" min="100" max="240" step="0.5" />
+          </div>
+          <div class="field">
+            <label for="weight">体重（kg）</label>
+            <input id="weight" type="number" min="25" max="250" step="0.5" />
+          </div>
+          <div class="field" style="grid-column:span 2">
+            <label for="activity">日常活动系数</label>
+            <select id="activity">
+              <option value="1.2">1.2 - 久坐（很少运动，以伏案办公为主）</option>
+              <option value="1.375">1.375 - 轻度活动（每周运动 1–3 次或日常走动较多）</option>
+              <option value="1.55">1.55 - 中度活动（每周运动 3–5 次中等强度）</option>
+              <option value="1.725">1.725 - 高度活动（每周 6–7 次高强度训练或体力工作）</option>
+            </select>
+          </div>
+        </div>
+        <p class="note">公式说明：使用 Mifflin-St Jeor 公式估算基础代谢（BMR），再乘以活动系数得到每日总能量消耗（TDEE）。这是估算值，并非医疗建议。</p>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">
+          <span>今日能量与营养汇总</span>
+          <span id="statusBadge" class="badge">额度充足</span>
+        </h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">每日推荐热量 (TDEE)</div>
+            <div class="stat-value" id="tdeeValue">0 kcal</div>
+            <div class="note" style="margin:2px 0 0" id="bmrHint">基础代谢 BMR: 0 kcal</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">已摄入热量</div>
+            <div class="stat-value" id="intakeValue">0 kcal</div>
+            <div class="note" style="margin:2px 0 0" id="remainingText">剩余额度: 0 kcal</div>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="note" id="progressLabel">已使用 0% 每日推荐额度</div>
+        </div>
+        <div class="macros-row">
+          <div class="macro-pill"><strong id="carbsTotal">0.0 g</strong><span>碳水化合物</span></div>
+          <div class="macro-pill"><strong id="proteinTotal">0.0 g</strong><span>蛋白质</span></div>
+          <div class="macro-pill"><strong id="fatTotal">0.0 g</strong><span>脂肪</span></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2 class="card-title">添加自定义食物（按每 100g 营养填写）</h2>
+      <form id="addFoodForm" class="add-food-form">
+        <div class="field"><label for="foodName">食物名称</label><input id="foodName" type="text" placeholder="例如：全麦面包 / 拿铁" required /></div>
+        <div class="field"><label for="foodKcal">热量 (kcal/100g)</label><input id="foodKcal" type="number" min="0" max="2000" step="0.1" placeholder="250" required /></div>
+        <div class="field"><label for="foodCarbs">碳水 (g/100g)</label><input id="foodCarbs" type="number" min="0" max="200" step="0.1" value="0" /></div>
+        <div class="field"><label for="foodProtein">蛋白 (g/100g)</label><input id="foodProtein" type="number" min="0" max="200" step="0.1" value="0" /></div>
+        <div class="field"><label for="foodFat">脂肪 (g/100g)</label><input id="foodFat" type="number" min="0" max="200" step="0.1" value="0" /></div>
+        <button type="submit" class="primary">添加食物</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>食物</th><th>每 100g 热量</th><th>今日克数 (g)</th><th>快捷调整</th><th>实际热量</th><th>碳水 / 蛋白 / 脂肪</th><th>操作</th></tr></thead>
+          <tbody id="foodTableBody"></tbody>
+        </table>
+      </div>
+      <p class="note">个人资料、自定义食物和食用克数自动保存在当前浏览器本地。建议定期导出或备份浏览器数据；清除网站数据或更换设备可能导致记录丢失。</p>
+      <p class="install-hint" id="pwaStatus">应用状态：网页模式。通过 HTTPS 部署后可安装并启用离线缓存。</p>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "calorie_estimator_v1_state";
+    const DEFAULT_STATE = {
+      profile:{gender:"male",age:28,height:175,weight:70,activity:1.375},
+      foods:[
+        {id:"rice",name:"白米饭",kcal100:116,carbs100:25.9,protein100:2.6,fat100:0.3,grams:200,custom:false},
+        {id:"chicken",name:"鸡胸肉",kcal100:165,carbs100:0,protein100:31,fat100:3.6,grams:150,custom:false},
+        {id:"broccoli",name:"西兰花",kcal100:34,carbs100:6.6,protein100:2.8,fat100:0.4,grams:120,custom:false},
+        {id:"egg",name:"鸡蛋",kcal100:143,carbs100:0.7,protein100:12.6,fat100:9.5,grams:100,custom:false},
+        {id:"milk",name:"全脂牛奶",kcal100:54,carbs100:4.8,protein100:3.2,fat100:3.3,grams:200,custom:false},
+        {id:"apple",name:"苹果",kcal100:52,carbs100:13.8,protein100:0.3,fat100:0.2,grams:0,custom:false}
+      ]
+    };
+
+    function cloneDefault(){ return JSON.parse(JSON.stringify(DEFAULT_STATE)); }
+    function loadState(){
+      try{
+        const raw=localStorage.getItem(STORAGE_KEY);
+        if(!raw) return cloneDefault();
+        const parsed=JSON.parse(raw);
+        return {
+          profile:{...DEFAULT_STATE.profile,...(parsed.profile||{})},
+          foods:Array.isArray(parsed.foods)?parsed.foods:cloneDefault().foods
+        };
+      }catch(e){ return cloneDefault(); }
+    }
+    let state=loadState();
+    function saveState(){
+      try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}
+      catch(e){console.warn("无法写入 localStorage:",e);}
+    }
+    function calculateTargets(){
+      const {gender,age,height,weight,activity}=state.profile;
+      const a=Number(age)||0,h=Number(height)||0,w=Number(weight)||0,act=Number(activity)||1.2;
+      const base=10*w+6.25*h-5*a;
+      const bmr=Math.max(0,gender==="female"?base-161:base+5);
+      return {bmr:Math.round(bmr),tdee:Math.round(bmr*act)};
+    }
+    function getTotals(){
+      let intake=0,carbs=0,protein=0,fat=0;
+      for(const item of state.foods){
+        const ratio=(Number(item.grams)||0)/100;
+        intake+=(Number(item.kcal100)||0)*ratio;
+        carbs+=(Number(item.carbs100)||0)*ratio;
+        protein+=(Number(item.protein100)||0)*ratio;
+        fat+=(Number(item.fat100)||0)*ratio;
+      }
+      return {intake,carbs,protein,fat};
+    }
+    function renderSummary(){
+      const {bmr,tdee}=calculateTargets();
+      const {intake,carbs,protein,fat}=getTotals();
+      const intakeRounded=Math.round(intake),diff=tdee-intakeRounded;
+      const pct=tdee>0?Math.round(intakeRounded/tdee*100):0;
+      const isOver=intakeRounded>tdee&&tdee>0;
+      document.getElementById("tdeeValue").textContent=`${tdee} kcal`;
+      document.getElementById("bmrHint").textContent=`基础代谢 BMR: ${bmr} kcal`;
+      const intakeEl=document.getElementById("intakeValue");
+      intakeEl.textContent=`${intakeRounded} kcal`;
+      intakeEl.className=`stat-value ${isOver?"over":"ok"}`;
+      const remainingEl=document.getElementById("remainingText");
+      const badgeEl=document.getElementById("statusBadge");
+      const fillEl=document.getElementById("progressFill");
+      if(isOver){
+        remainingEl.textContent=`已超出推荐额度: ${Math.abs(diff)} kcal`;
+        badgeEl.textContent="已超额"; badgeEl.style.background="#fee2e2"; badgeEl.style.color="#dc2626";
+        fillEl.className="progress-fill over"; fillEl.style.width="100%";
+      }else{
+        remainingEl.textContent=`剩余额度: ${diff} kcal`;
+        badgeEl.textContent="额度充足"; badgeEl.style.background="#dcfce7"; badgeEl.style.color="#15803d";
+        fillEl.className="progress-fill"; fillEl.style.width=`${Math.min(100,Math.max(0,pct))}%`;
+      }
+      document.getElementById("progressLabel").textContent=`已使用 ${pct}% 每日推荐额度（${intakeRounded} / ${tdee} kcal）`;
+      document.getElementById("carbsTotal").textContent=`${carbs.toFixed(1)} g`;
+      document.getElementById("proteinTotal").textContent=`${protein.toFixed(1)} g`;
+      document.getElementById("fatTotal").textContent=`${fat.toFixed(1)} g`;
+    }
+    function escapeHtml(str){
+      return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+    function renderFoods(){
+      const tbody=document.getElementById("foodTableBody");
+      tbody.innerHTML="";
+      state.foods.forEach((item,index)=>{
+        const ratio=(Number(item.grams)||0)/100;
+        const itemKcal=Math.round((Number(item.kcal100)||0)*ratio);
+        const c=((Number(item.carbs100)||0)*ratio).toFixed(1);
+        const p=((Number(item.protein100)||0)*ratio).toFixed(1);
+        const f=((Number(item.fat100)||0)*ratio).toFixed(1);
+        const tr=document.createElement("tr");
+        tr.innerHTML=`
+          <td data-label="食物"><strong>${escapeHtml(item.name)}</strong>${item.custom?'<span class="badge">自定义</span>':""}</td>
+          <td data-label="每100g热量">${Number(item.kcal100)||0} kcal</td>
+          <td data-label="今日食用克数"><input type="number" class="grams-input" min="0" max="5000" step="10" value="${Number(item.grams)||0}" data-index="${index}" aria-label="${escapeHtml(item.name)}克数" /></td>
+          <td data-label="快捷调整"><button type="button" class="btn-sm" data-delta="-50" data-index="${index}">-50g</button><button type="button" class="btn-sm" data-delta="50" data-index="${index}">+50g</button></td>
+          <td data-label="实际热量"><strong>${itemKcal}</strong> kcal</td>
+          <td data-label="碳水 / 蛋白 / 脂肪">${c} / ${p} / ${f} g</td>
+          <td data-label="操作"><button type="button" class="btn-sm danger-outline" data-delete="${index}">删除</button></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+    function syncProfileInputs(){
+      document.getElementById("gender").value=state.profile.gender;
+      document.getElementById("age").value=state.profile.age;
+      document.getElementById("height").value=state.profile.height;
+      document.getElementById("weight").value=state.profile.weight;
+      document.getElementById("activity").value=String(state.profile.activity);
+    }
+    function refresh(){saveState();renderFoods();renderSummary();}
+    ["gender","age","height","weight","activity"].forEach(id=>{
+      document.getElementById(id).addEventListener("input",e=>{
+        state.profile[id]=id==="gender"?e.target.value:Number(e.target.value);
+        saveState();renderSummary();
+      });
+      document.getElementById(id).addEventListener("change",()=>{
+        const el=document.getElementById(id);
+        if(id!=="gender" && !el.value) return;
+        const n=Number(el.value);
+        if(id==="age" && (n<10||n>110)) return;
+        if(id==="height" && (n<100||n>240)) return;
+        if(id==="weight" && (n<25||n>250)) return;
+      });
+    });
+    document.getElementById("addFoodForm").addEventListener("submit",e=>{
+      e.preventDefault();
+      const name=document.getElementById("foodName").value.trim();
+      const kcal100=Number(document.getElementById("foodKcal").value);
+      const carbs100=Number(document.getElementById("foodCarbs").value)||0;
+      const protein100=Number(document.getElementById("foodProtein").value)||0;
+      const fat100=Number(document.getElementById("foodFat").value)||0;
+      if(!name||!Number.isFinite(kcal100)||kcal100<0) return;
+      state.foods.unshift({
+        id:`custom_${Date.now()}`,name,kcal100,carbs100,protein100,fat100,
+        grams:100,custom:true
+      });
+      refresh();
+      e.target.reset();
+      document.getElementById("foodCarbs").value="0";
+      document.getElementById("foodProtein").value="0";
+      document.getElementById("foodFat").value="0";
+    });
+    const tbody=document.getElementById("foodTableBody");
+    // 使用 change 事件，避免每输入一个字符就重绘输入框、导致手机键盘失焦
+    tbody.addEventListener("change",e=>{
+      if(!e.target.classList.contains("grams-input")) return;
+      const idx=Number(e.target.dataset.index);
+      const grams=Math.min(5000,Math.max(0,Number(e.target.value)||0));
+      if(!state.foods[idx]) return;
+      state.foods[idx].grams=grams;
+      refresh();
+    });
+    tbody.addEventListener("click",e=>{
+      const button=e.target.closest("button");
+      if(!button) return;
+      if(button.dataset.delta!==undefined){
+        const idx=Number(button.dataset.index);
+        if(!state.foods[idx]) return;
+        state.foods[idx].grams=Math.min(5000,Math.max(0,(Number(state.foods[idx].grams)||0)+Number(button.dataset.delta)));
+        refresh();
+      }else if(button.dataset.delete!==undefined){
+        const idx=Number(button.dataset.delete);
+        if(!state.foods[idx]) return;
+        state.foods.splice(idx,1);
+        refresh();
+      }
+    });
+    document.getElementById("resetMealsBtn").addEventListener("click",()=>{
+      state.foods=state.foods.map(item=>({...item,grams:0}));
+      refresh();
+    });
+    document.getElementById("restoreDefaultBtn").addEventListener("click",()=>{
+      if(!confirm("确定恢复默认数据吗？当前个人资料、自定义食物和克数将被覆盖。")) return;
+      state=cloneDefault(); syncProfileInputs(); refresh();
+    });
+
+    syncProfileInputs(); renderFoods(); renderSummary();
+
+    // PWA：注册 Service Worker
+    const pwaStatus=document.getElementById("pwaStatus");
+    if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")){
+      window.addEventListener("load",async()=>{
+        try{
+          await navigator.serviceWorker.register("./sw.js");
+          pwaStatus.textContent="应用状态：离线缓存已启用。";
+        }catch(error){
+          console.error("Service Worker 注册失败：",error);
+          pwaStatus.textContent="应用状态：离线缓存注册失败，请检查部署路径和 HTTPS。";
+        }
+      });
+    }else{
+      pwaStatus.textContent="应用状态：当前不是 HTTPS/localhost 环境，PWA 安装和离线缓存不可用。";
+    }
+
+    // 安装提示：部分浏览器不会触发此事件，可使用 Chrome 菜单安装
+    let deferredPrompt=null;
+    const installBtn=document.getElementById("installBtn");
+    window.addEventListener("beforeinstallprompt",event=>{
+      event.preventDefault();
+      deferredPrompt=event;
+      installBtn.hidden=false;
+    });
+    installBtn.addEventListener("click",async()=>{
+      if(!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt=null;
+      installBtn.hidden=true;
+    });
+    window.addEventListener("appinstalled",()=>{
+      installBtn.hidden=true;
+      deferredPrompt=null;
+      pwaStatus.textContent="应用状态：已安装到设备。";
+    });
+  </script>
+</body>
+</html>

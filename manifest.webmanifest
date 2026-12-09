@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "食物热量与每日能量估算器",
+  "short_name": "热量管理",
+  "description": "记录每日饮食、热量摄入和营养素，估算每日能量需求。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
